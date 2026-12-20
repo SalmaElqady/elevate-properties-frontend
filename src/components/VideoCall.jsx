@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import CallMedia from './CallMedia.jsx';
+import { reverbConnectionOptions } from '../reverbConnection.js';
 
 const VideoCallContext = createContext(null);
 
@@ -25,6 +26,7 @@ async function callRequest(url, options = {}) {
     ...options,
     headers: { ...requestHeaders(), ...options.headers },
   });
+
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
@@ -33,6 +35,7 @@ async function callRequest(url, options = {}) {
 
   return data;
 }
+
 function sendCallSignal(callId, signal) {
   return callRequest(`/api/video-calls/${callId}/signal`, {
     method: 'POST',
@@ -40,9 +43,21 @@ function sendCallSignal(callId, signal) {
     body: JSON.stringify(signal),
   });
 }
+
 function mergeCall(current, update) {
-  if (current && Number(update.id) < Number(current.id)) {
-  return current;
+  if (!current) return update;
+
+  const currentId = Number(current.id);
+  const updatedId = Number(update.id);
+
+  if (updatedId < currentId) return current;
+
+  if (
+    updatedId === currentId &&
+    current.status !== 'ringing' &&
+    update.status === 'ringing'
+  ) {
+    return current;
   }
 
   return update;
@@ -52,7 +67,7 @@ export function VideoCallProvider({ userId, children }) {
   const [call, setCall] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-    const [signalChannel, setSignalChannel] = useState(null);
+  const [signalChannel, setSignalChannel] = useState(null);
 
   const key = import.meta.env.VITE_REVERB_APP_KEY;
 
@@ -83,10 +98,7 @@ export function VideoCallProvider({ userId, children }) {
     const echo = new Echo({
       broadcaster: 'reverb',
       key,
-      wsHost: window.location.hostname,
-      wsPort: 8080,
-      forceTLS: false,
-      enabledTransports: ['ws'],
+      ...reverbConnectionOptions(),
       channelAuthorization: {
         endpoint: '/api/broadcasting/auth',
         transport: 'ajax',
@@ -97,14 +109,14 @@ export function VideoCallProvider({ userId, children }) {
     const channel = echo.private(`App.Models.User.${userId}`);
 
     channel
-    .listen('.video-call.updated', (update) => {
+      .listen('.video-call.updated', (update) => {
         updates += 1;
         setCall((current) => mergeCall(current, update));
-    })
-    .subscribed(() => {
+      })
+      .subscribed(() => {
         setSignalChannel(channel);
         void loadActiveCall();
-    });
+      });
 
     return () => {
       controller.abort();
@@ -114,8 +126,8 @@ export function VideoCallProvider({ userId, children }) {
 
   const visibleCall = userId && call &&
     [call.caller_id, call.recipient_id].some((id) => String(id) === String(userId))
-      ? call
-      : null;
+    ? call
+    : null;
 
   const isRinging = visibleCall?.status === 'ringing';
   const isAccepted = visibleCall?.status === 'accepted';
@@ -148,7 +160,7 @@ export function VideoCallProvider({ userId, children }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action }),
       });
-      setCall(update);
+      setCall((current) => mergeCall(current, update));
     } catch (error) {
       setError(error.message);
     } finally {
@@ -169,15 +181,17 @@ export function VideoCallProvider({ userId, children }) {
         <aside className="video-call-panel" aria-label="Video call">
           {isIncoming && <strong>Incoming video call</strong>}
           {isRinging && !isIncoming && <strong>Calling…</strong>}
+
           {isAccepted && signalChannel && (
-        <CallMedia
-            key={visibleCall.id}
-            callId={visibleCall.id}
-            channel={signalChannel}
-            isCaller={String(visibleCall.caller_id) === String(userId)}
-            sendSignal={sendCallSignal}
-        />
-        )}
+            <CallMedia
+              key={visibleCall.id}
+              callId={visibleCall.id}
+              channel={signalChannel}
+              isCaller={String(visibleCall.caller_id) === String(userId)}
+              sendSignal={sendCallSignal}
+            />
+          )}
+
           {visibleCall?.status === 'declined' && <strong>Call declined</strong>}
           {visibleCall?.status === 'ended' && <strong>Call ended</strong>}
           {visibleCall?.status === 'missed' && <strong>Missed call</strong>}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { reverbConnectionOptions } from '../reverbConnection.js';
 
 function requestHeaders() {
   const cookie = document.cookie
@@ -70,19 +71,7 @@ export default function NotificationBell({ onOpenConversation }) {
         if (!key) return;
 
         window.Pusher = Pusher;
-        echo = new Echo({
-          broadcaster: 'reverb',
-          key,
-          wsHost: window.location.hostname,
-          wsPort: 8080,
-          forceTLS: false,
-          enabledTransports: ['ws'],
-          channelAuthorization: {
-            endpoint: '/api/broadcasting/auth',
-            transport: 'ajax',
-            headersProvider: requestHeaders,
-          },
-        });
+        
 
         echo.private(`App.Models.User.${user.id}`)
           .notification(() => void refresh())

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { VideoCallButton } from './VideoCall.jsx';
+import { reverbConnectionOptions } from '../reverbConnection.js';
 
 window.Pusher = Pusher;
 
@@ -75,18 +76,18 @@ export function ConversationChat({ id, embedded = false }) {
     }
 
     const echo = new Echo({
-      broadcaster: 'reverb',
-      key,
-      wsHost: window.location.hostname,
-      wsPort: 8080,
-      forceTLS: false,
-      enabledTransports: ['ws'],
-      channelAuthorization: {
-        endpoint: '/api/broadcasting/auth',
-        transport: 'ajax',
-        headersProvider: () => ({ Accept: 'application/json', ...csrfHeaders() }),
-      },
-    });
+  broadcaster: 'reverb',
+  key,
+  ...reverbConnectionOptions(),
+  channelAuthorization: {
+    endpoint: '/api/broadcasting/auth',
+    transport: 'ajax',
+    headersProvider: () => ({
+      Accept: 'application/json',
+      ...csrfHeaders(),
+    }),
+  },
+});
 
     echo.private(`conversations.${id}`)
       .listen('.message.sent', (message) => {
