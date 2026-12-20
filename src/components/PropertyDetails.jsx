@@ -7,6 +7,8 @@ function PropertyDetails() {
 
   // Get property ID from the URL
   const { id } = useParams();
+  const [chatStatus, setChatStatus] = useState('');
+const [startingChat, setStartingChat] = useState(false);
 
   // Find the selected property
 const [result, setResult] = useState(null);
@@ -51,7 +53,48 @@ if (result.error) {
 }
 
 const property = result.property;
+async function startConversation() {
+  setStartingChat(true);
+  setChatStatus('');
 
+  try {
+    const cookie = document.cookie
+      .split('; ')
+      .find((item) => item.startsWith('XSRF-TOKEN='));
+
+    if (!cookie) {
+      setChatStatus('Please sign in as a client first.');
+      return;
+    }
+
+    const response = await fetch(`/api/properties/${id}/conversation`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'X-XSRF-TOKEN': decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)),
+      },
+    });
+
+    if (response.status === 401 || response.status === 419) {
+      setChatStatus('Please sign in again.');
+      return;
+    }
+
+    if (response.status === 403) {
+      setChatStatus('Sign in as a client to start a conversation.');
+      return;
+    }
+
+    if (!response.ok) throw new Error('Could not open the conversation.');
+
+    const conversation = await response.json();
+    setChatStatus(`Conversation #${conversation.id} is ready.`);
+  } catch {
+    setChatStatus('Could not open the conversation. Please try again.');
+  } finally {
+    setStartingChat(false);
+  }
+}
   // Handle invalid property ID
   if (!property) {
     return (
@@ -66,7 +109,7 @@ const property = result.property;
     <div>
       <Navbar />
 
-      <section className="property-details">
+      <section className="property-details property-details-page">
         <Link to="/">← Back to Home</Link>
 
         <img src={property.image} alt={property.title} />
@@ -85,6 +128,16 @@ const property = result.property;
           <li>Bathrooms: {property.bathrooms}</li>
           <li>Area: {property.area} m²</li>
         </ul>
+        <button
+  type="button"
+  className="property-contact-button"
+  onClick={startConversation}
+  disabled={startingChat}
+>
+          {startingChat ? 'Opening…' : 'Message Agent'}
+        </button>
+
+        {chatStatus && <p role="status">{chatStatus}</p>}
       </section>
       <Footer />
     </div>

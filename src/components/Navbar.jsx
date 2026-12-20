@@ -1,12 +1,10 @@
 import { Link } from 'react-router';
+import { AccountNav } from './ChatDock.jsx';
 
-// Navigation component
-function Navbar() {
+export default function Navbar() {
   return (
     <nav>
-      <Link to="/#home" className="brand">
-        Elevate Properties
-      </Link>
+      <Link to="/#home" className="brand">Elevate Properties</Link>
 
       <ul>
         <li><Link to="/#home">Home</Link></li>
@@ -14,8 +12,8 @@ function Navbar() {
         <li><Link to="/#about">About Us</Link></li>
         <li><Link to="/#contact">Contact</Link></li>
       </ul>
+
+      <AccountNav />
     </nav>
   );
 }
-
-export default Navbar;
