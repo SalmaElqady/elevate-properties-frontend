@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { ConversationChat } from './Chat.jsx';
 import NotificationBell from './NotificationBell.jsx';
 import { VideoCallProvider } from './VideoCall.jsx';
+import { ChatDockContext } from './chatDockContext.js';
 
-const ChatDockContext = createContext(null);
 const jsonHeaders = { Accept: 'application/json' };
 
 export function ChatDockProvider({ children }) {
